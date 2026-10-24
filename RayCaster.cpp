@@ -1,7 +1,7 @@
 #include <iostream>
 #include <vector>
 #include <cstdint>
-
+#include <cmath>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include "utils.cpp"
@@ -63,8 +63,10 @@ void handle_events(bool& running, Player& player, const std::vector<int>& map, i
 
 
 int main(int argc, char* argv[]) {
-    int largeur = 800;
-    int hauteur = 600;
+    int largeur = 400;
+    int hauteur = 300;
+    int largeur3d = 800;
+    int hauteur3d = 600;
     std::vector<int> map = {
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
         1, 0, 0, 0, 0, 0, 0, 0, 0, 1,
@@ -81,16 +83,21 @@ int main(int argc, char* argv[]) {
 
     std::vector<uint32_t> pixels(
         largeur * hauteur, 0xFF000000
-    );
+    ); //Minimap
 
-    // Dessiner la carte
+    std::vector<uint32_t> pixels_3d(
+        largeur3d * hauteur3d, 0xFF000000
+    ); //affichage 3D
+
+    // Dessiner la carte dans la minimap
     draw_map(pixels, map, largeur, hauteur, largeur_map, hauteur_map);
 
     // Position du joueur
     Player player;
-    player.x = 100;
-    player.y = 100;
+    player.x = 100; //Position du joueur dans la minimap
+    player.y = 100; //Position du joueur dans la minimap
     player.radius = 10;
+    
 
     //Rayon de vision du joueur
     Ray ray;
@@ -146,8 +153,71 @@ int main(int argc, char* argv[]) {
         //On dessine une ligne de direction pointant vers la souris
         float souris_x, souris_y;
         SDL_GetMouseState(&souris_x, &souris_y);
-        ray.Dir_x = souris_x - player.x;
-        ray.Dir_y = souris_y - player.y;
+        double dx = souris_x - player.x;
+        double dy = souris_y - player.y;
+        double norme = std::sqrt(dx * dx + dy * dy);
+        
+        if (norme > 0) {
+            ray.Dir_x = dx / norme;
+            ray.Dir_y = dy / norme;
+        } ; // Normalisation du vecteur de direction du joueur (important)
+        
+        // Direction du rayon vers la souris normalisée
+        ray.Plane_x = -ray.Dir_y * 0.66; // Plan de la caméra
+        ray.Plane_y = ray.Dir_x * 0.66; // Plan de la caméra
+        double posX = (player.x / double(largeur)) * largeur_map; // Position du joueur dans la map
+        double posY = (player.y / double(hauteur)) * hauteur_map; // Position du joueur dans la map
+        
+        for (int x = 0; x < largeur3d; x++) {
+            double cameraX = 2 * x / double(largeur3d) - 1; // conversion en coordonées caméra
+
+            // Calcul de la direction du rayon
+            double rayDirX = ray.Dir_x + ray.Plane_x * cameraX; // direction du rayon
+            double rayDirY = ray.Dir_y + ray.Plane_y * cameraX; // direction du rayon
+
+            //Dans quelle case on se trouve
+            int mapX = int(posX);
+            int mapY = int(posY);
+
+            int stepX; //Dans quel sens on se déplace
+            int stepY; //Dans quel sens on se déplace
+
+            double sideDistX; //Longueur du rayon entre deux colonnes
+            double sideDistY; // Longueur du rayon entre deux lignes
+
+
+            // Pour plus d'info sur la géométrie, lire le ReadMe.md du projet
+            double deltaDistX = (rayDirX == 0) ? 1e30 : std::abs(1 / rayDirX); // Longueur du rayon entre deux colonnes
+            double deltaDistY = (rayDirY == 0) ? 1e30 : std::abs(1 / rayDirY); // Longueur du rayon entre deux lignes
+            double perpWallDist;
+
+
+            if (rayDirX < 0){
+                stepX = -1;
+                sideDistX = (posX - mapX) * deltaDistX;
+                }
+            else {
+                stepX = 1;
+                sideDistX = (mapX + 1.0 - posX) * deltaDistX;
+            }
+            if (rayDirY < 0) {
+                stepY = -1;
+                sideDistY = (posY - mapY) * deltaDistY;
+                }
+            else {
+                stepY = 1;
+                sideDistY = (mapY + 1.0 - posY) * deltaDistY;
+            };
+
+            bool hit = false; // variable pour savoir si le rayon a touché un mur
+            int side;
+
+            while (!hit) {
+                //
+            }
+
+
+        }
 
         
         
