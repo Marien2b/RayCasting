@@ -1,6 +1,7 @@
 #include <iostream>
 #include <vector>
 #include <cstdint>
+#include <algorithm>
 
 int conversion(int x, int y, int largeur, int hauteur) {
     return y * largeur + x;
@@ -46,6 +47,28 @@ void fill_circle(
             }
         }
     }
+
+// Dessine une ligne verticale sur l'image
+void verLine(
+    std::vector<uint32_t>& pixels,
+    int largeur,
+    int hauteur,
+    int x,
+    int y1,
+    int y2,
+    uint32_t color
+) {
+    y1 = std::max(y1, 0);
+    y2 = std::min(y2, hauteur - 1);
+
+    if (x < 0 || x >= largeur || y1 > y2) {
+    return;
+}
+
+for (int y = y1; y <= y2; ++y) {
+    pixels[y * largeur + x] = color;
+}
+}
 
 // Prend une map de 0 et 1 et dessine les cases correspondantes sur l'image
 void draw_map(

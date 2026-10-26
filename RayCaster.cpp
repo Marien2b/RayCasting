@@ -11,6 +11,7 @@ struct Player {
     int x;
     int y;
     int radius;
+    float speed;
 };
 
 struct Ray {
@@ -20,41 +21,65 @@ struct Ray {
     float Plane_y;  // Plan de la caméra
 };
 
-
-void handle_events(bool& running, Player& player, const std::vector<int>& map, int largeur_map, int hauteur_map, int largeur, int hauteur) {
+void handle_events(bool& running, Player& player, SDL_Window* window2d, const std::vector<int>& map, int largeur_map, int hauteur_map, int largeur, int hauteur) {
     SDL_Event event;
+    // Récupérer la position de la souris   
+    float souris_x, souris_y;
+    SDL_GetMouseState(&souris_x, &souris_y);
+    double angle = std::atan2(souris_y - player.y, souris_x - player.x);
     while (SDL_PollEvent(&event)) {
 
-            if (event.type == SDL_EVENT_QUIT) {
+            if (event.type == SDL_EVENT_QUIT ||
+                event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 running = false;
-            }
+                }
+
+            if (event.type == SDL_EVENT_MOUSE_MOTION &&
+            event.motion.windowID == SDL_GetWindowID(window2d)) {
+            souris_x = event.motion.x;
+            souris_y = event.motion.y;
+        }
 
             if (event.type == SDL_EVENT_KEY_DOWN){
                 switch (event.key.key) {
                     case SDLK_ESCAPE:
                         running = false;
                         break;
-                    case SDLK_UP:
-                    // Vérifier si le joueur peut se déplacer vers le haut
-                        if (!collision(player.x, player.y - 5, map, largeur_map, hauteur_map, largeur, hauteur)) {
-                            player.y -= 5;
+                    case SDLK_UP: {
+                        float new_x1 = player.x + player.speed * std::cos(angle);
+                        float new_y1 = player.y + player.speed * std::sin(angle);
+                        if (!collision(new_x1, new_y1, map, largeur_map, hauteur_map, largeur, hauteur)) {
+                            player.x = new_x1;
+                            player.y = new_y1;
                         }
                         break;
-                    case SDLK_DOWN:
-                        if (!collision(player.x, player.y + 5, map, largeur_map, hauteur_map, largeur, hauteur)) {
-                            player.y += 5;
+                    }
+                    case SDLK_DOWN: {
+                        float new_x2 = player.x - player.speed * std::cos(angle);
+                        float new_y2 = player.y - player.speed * std::sin(angle);
+                        if (!collision(new_x2, new_y2, map, largeur_map, hauteur_map, largeur, hauteur)) {
+                            player.x = new_x2;
+                            player.y = new_y2;
                         }
                         break;
-                    case SDLK_LEFT:
-                        if (!collision(player.x - 5, player.y, map, largeur_map, hauteur_map, largeur, hauteur)) {
-                            player.x -= 5;
+                    }
+                    case SDLK_LEFT: {
+                        float new_x3 = player.x - player.speed * std::sin(angle);
+                        float new_y3 = player.y + player.speed * std::cos(angle);
+                        if (!collision(new_x3, new_y3, map, largeur_map, hauteur_map, largeur, hauteur)) {
+                            player.x = new_x3;
+                            player.y = new_y3;
                         }
-                        break;
-                    case SDLK_RIGHT:
-                        if (!collision(player.x + 5, player.y, map, largeur_map, hauteur_map, largeur, hauteur)) {
-                            player.x += 5;
+                        break; }
+                    case SDLK_RIGHT: { 
+                        float new_x4 = player.x + player.speed * std::sin(angle);
+                        float new_y4 = player.y - player.speed * std::cos(angle);
+                        if (!collision(new_x4, new_y4, map, largeur_map, hauteur_map, largeur, hauteur)) {
+                            player.x = new_x4;
+                            player.y = new_y4;
                         }
-                        break;
+                        break; 
+                    }
                 }
             }
         }
@@ -94,13 +119,13 @@ int main(int argc, char* argv[]) {
 
     // Position du joueur
     Player player;
-    player.x = 100; //Position du joueur dans la minimap
-    player.y = 100; //Position du joueur dans la minimap
+    player.x = 80; //Position du joueur dans la minimap
+    player.y = 80; //Position du joueur dans la minimap
     player.radius = 10;
-    
+    player.speed = 5;
 
     //Rayon de vision du joueur
-    Ray ray;
+    Ray ray{1.0f, 0.0f, 0.0f, 0.66f};
     
     fill_circle(pixels, largeur, hauteur, player.x, player.y, player.radius, 0xFF00FF00); //Joueur vert
 
@@ -112,32 +137,62 @@ int main(int argc, char* argv[]) {
 
     
     // Créer la fenêtre et le renderer
-    SDL_Window* window = nullptr; //pointer vers la fenêtre SDL
-    SDL_Renderer* renderer = nullptr; //pointer vers le renderer SDL
+    SDL_Window* window2d = nullptr; //pointer vers la fenêtre SDL minimap
+    SDL_Renderer* renderer2d = nullptr; //pointer vers le renderer SDL minimap
+    SDL_Window* window3d = nullptr; //pointer vers la fenêtre SDL 3D
+    SDL_Renderer* renderer3d = nullptr; //pointer vers le renderer SDL 3D
 
     if (!SDL_CreateWindowAndRenderer(
             "RayCaster",
             largeur, hauteur, 0,
-            &window, &renderer)) {
+            &window2d, &renderer2d)) {
         std::cerr << SDL_GetError() << '\n';
+        SDL_Quit();
+        return 1;
+    }
+
+    if (!SDL_CreateWindowAndRenderer(
+            "RayCaster 3D",
+            largeur3d, hauteur3d, 0,
+            &window3d, &renderer3d)) {
+        std::cerr << SDL_GetError() << '\n';
+        SDL_DestroyRenderer(renderer2d);
+        SDL_DestroyWindow(window2d);
         SDL_Quit();
         return 1;
     }
 
     // Créer une texture
     SDL_Texture* texture = SDL_CreateTexture(
-        renderer,
+        renderer2d,
         SDL_PIXELFORMAT_ARGB8888,
         SDL_TEXTUREACCESS_STREAMING,
         largeur, hauteur
     );
 
+    SDL_Texture* texture3d = SDL_CreateTexture(
+        renderer3d,
+        SDL_PIXELFORMAT_ARGB8888,
+        SDL_TEXTUREACCESS_STREAMING,
+        largeur3d, hauteur3d
+    );
+
     if (!texture) {
         std::cerr << SDL_GetError() << '\n';
-        SDL_DestroyRenderer(renderer);
-        SDL_DestroyWindow(window);
+        SDL_DestroyRenderer(renderer2d);
+        SDL_DestroyWindow(window2d);
         SDL_Quit();
         return 1;
+    }
+
+    if (!texture3d) {
+        std::cerr << SDL_GetError() << '\n';
+        SDL_DestroyRenderer(renderer2d);
+        SDL_DestroyWindow(window2d);
+        SDL_DestroyWindow(window3d);
+        SDL_DestroyRenderer(renderer3d);
+        SDL_Quit();
+
     }
 
     bool running = true;
@@ -145,10 +200,13 @@ int main(int argc, char* argv[]) {
 
     while (running) {
 
-        handle_events(running, player, map, largeur_map, hauteur_map, largeur, hauteur);
-        
-        draw_map(pixels, map, largeur, hauteur, largeur_map, hauteur_map);
-        SDL_PumpEvents();
+        handle_events(running, player, window2d,
+              map, largeur_map, hauteur_map,
+              largeur, hauteur);
+        draw_map(pixels, map, largeur, hauteur,
+         largeur_map, hauteur_map);
+
+        pixels_3d.assign(largeur3d * hauteur3d, 0xFF000000); //On réinitialise l'affichage 3D à chaque frame
 
         //On dessine une ligne de direction pointant vers la souris
         float souris_x, souris_y;
@@ -189,7 +247,7 @@ int main(int argc, char* argv[]) {
             // Pour plus d'info sur la géométrie, lire le ReadMe.md du projet
             double deltaDistX = (rayDirX == 0) ? 1e30 : std::abs(1 / rayDirX); // Longueur du rayon entre deux colonnes
             double deltaDistY = (rayDirY == 0) ? 1e30 : std::abs(1 / rayDirY); // Longueur du rayon entre deux lignes
-            double perpWallDist;
+            double perpWallDist; //Disance perpendiculaire au mur 
 
 
             if (rayDirX < 0){
@@ -213,13 +271,45 @@ int main(int argc, char* argv[]) {
             int side;
 
             while (!hit) {
-                //
+                if (sideDistX < sideDistY) {
+                    sideDistX += deltaDistX;
+                    mapX += stepX;
+                    side = 0;
+                }
+                else {
+                    sideDistY += deltaDistY;
+                    mapY += stepY;
+                    side = 1;
+                };
+                if (mapX < 0 || mapX >= largeur_map ||
+                    mapY < 0 || mapY >= hauteur_map) {
+                    hit = true; // on traite la sortie de carte comme un mur
+                    break;
+        };
+                if (map[conversion(mapX, mapY, largeur_map, hauteur_map)] > 0) {
+                    hit = true;
+}
             }
 
+            if (side == 0) {
+                perpWallDist = (sideDistX - deltaDistX); //On a avancé dans le mur
+            }
+            else {
+                perpWallDist = (sideDistY - deltaDistY);
+            };
 
+            int lineHeight = (int)(hauteur3d / perpWallDist); //Hauteur du mur à dessiner
+            int drawStart = -lineHeight / 2 + hauteur3d / 2; //Position du mur à dessiner
+            int drawEnd = lineHeight / 2 + hauteur3d / 2;
+            drawStart = std::max(drawStart, 0);
+            drawEnd = std::min(drawEnd, hauteur3d - 1);
+            if (drawStart >= hauteur3d || drawEnd < 0) {
+                continue; // Si le mur est hors de l'écran, on ne le dessine pas
+            }
+            uint32_t color = (side == 1) ? 0xFF00FF00 : 0xFF008000; //Couleur du mur selon la face touchée
+            verLine(pixels_3d, largeur3d, hauteur3d, x, drawStart, drawEnd, color); //Dessiner le mur
         }
 
-        
         
         fill_circle(pixels, largeur, hauteur, player.x, player.y, player.radius, 0xFF00FF00);
 
@@ -229,14 +319,28 @@ int main(int argc, char* argv[]) {
             largeur * sizeof(uint32_t)
         );
 
-        SDL_RenderClear(renderer);
-        SDL_RenderTexture(renderer, texture, nullptr, nullptr);
-        SDL_RenderPresent(renderer);
+        SDL_UpdateTexture(
+            texture3d, nullptr,
+            pixels_3d.data(),
+            largeur3d * sizeof(uint32_t)
+        );
+        SDL_RenderClear(renderer3d);
+        SDL_RenderTexture(renderer3d, texture3d, nullptr, nullptr);
+        SDL_RenderPresent(renderer3d);
+
+        SDL_RenderClear(renderer2d);
+        SDL_RenderTexture(renderer2d, texture, nullptr, nullptr);
+        SDL_RenderPresent(renderer2d);
+        SDL_Delay(1);
     }
 
     SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    SDL_DestroyRenderer(renderer2d);
+    SDL_DestroyWindow(window2d);
+
+    SDL_DestroyTexture(texture3d);
+    SDL_DestroyRenderer(renderer3d);
+    SDL_DestroyWindow(window3d);
     SDL_Quit();
 
     return 0;
