@@ -244,7 +244,6 @@ int main(int argc, char* argv[]) {
             double sideDistY; // Longueur du rayon entre deux lignes
 
 
-            // Pour plus d'info sur la géométrie, lire le ReadMe.md du projet
             double deltaDistX = (rayDirX == 0) ? 1e30 : std::abs(1 / rayDirX); // Longueur du rayon entre deux colonnes
             double deltaDistY = (rayDirY == 0) ? 1e30 : std::abs(1 / rayDirY); // Longueur du rayon entre deux lignes
             double perpWallDist; //Disance perpendiculaire au mur 
